@@ -1,0 +1,20 @@
+{
+  "model": {
+    "class": "EcologyModel"
+  },
+  "kernel": {
+    "class": "LangevinKernel",
+    "scale": 0.001,
+    "nmoves": 2,
+    "nlags": 2
+  },
+  "filter": {
+    "nparticles": 8,
+    "autodiff": true
+  },
+  "sampler": {
+    "nsamples": 1
+  },
+  "input": "input/sparrow.json",
+  "output": "output/sparrow.json"
+}

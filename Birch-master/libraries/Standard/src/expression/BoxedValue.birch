@@ -1,0 +1,8 @@
+/**
+ * Boxed value.
+ */
+final acyclic class BoxedValue<Value>(x:Value!) < Expression<Value>(x, true) {  
+  override function doShallowGrad() {
+    this.g <- nil;  // clear intermediate gradient to save memory
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "model": {
+    "class": "SIRModel"
+  },
+  "filter": {
+    "class": "AliveParticleFilter",
+    "nparticles": 64
+  },
+  "input": "input/influenza.json"
+}

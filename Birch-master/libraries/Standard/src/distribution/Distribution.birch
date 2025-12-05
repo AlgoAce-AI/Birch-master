@@ -1,0 +1,176 @@
+/**
+ * Distribution with delayed-sampling support.
+ *
+ * @param Value Value type.
+ */
+abstract class Distribution<Value> < Delay {
+  /**
+   * Is this a subordinate in a joint distribution?
+   */
+  subordinate:Boolean <- false;
+
+  /**
+   * Get the variate associated with this distribution.
+   */
+  final function getVariate() -> Expression<Value> {
+    let x <- Expression<Value>?(this.getNext());
+    assert x?;
+    return x!;
+  }
+
+  /**
+   * Are lazy operations supported?
+   */
+  function supportsLazy() -> Boolean {
+    return false;
+  }
+
+  /**
+   * Are join operations supported?
+   */
+  function supportsJoin() -> Boolean {
+    return false;
+  }
+  
+  /**
+   * Simulate a value.
+   *
+   * @return the value.
+   */
+  abstract function simulate() -> Value!;
+
+  /**
+   * Simulate a value using lazy expressions.
+   *
+   * @return the value, if supported.
+   */
+  function simulateLazy() -> Value!? {
+    return nil;
+  }
+
+  /**
+   * Evaluate the log probability density (or mass) function.
+   *
+   * @param x The value.
+   *
+   * @return the log probability density (or mass).
+   */
+  abstract function logpdf(x:Value!) -> Real!;
+
+  /**
+   * Evaluate the log probability density (or mass) function using lazy
+   * expressions.
+   *
+   * @param x The value.
+   *
+   * @return the log probability density (or mass), if supported.
+   */
+  function logpdfLazy(x:Value!) -> Real!? {
+    return nil;
+  }
+
+  /**
+   * Update the parent node on the $M$-path given the value of this node.
+   *
+   * @param x The value.
+   */
+  function update(x:Value!) -> Delay? {
+    return nil;
+  }
+
+  /**
+   * Update the parent node on the $M$-path given the value of this node,
+   * using lazy expressions.
+   *
+   * @param x The value.
+   */
+  function updateLazy(x:Expression<Value>) -> Delay? {
+    return nil;
+  }
+
+  /**
+   * Update the parent node on the $M$-path given the value of this node,
+   * using lazy expressions and joins.
+   *
+   * @param x The value.
+   */
+  function updateJoin(x:Expression<Value>) -> Delay? {
+    return nil;
+  }
+
+  /**
+   * Evaluate the probability density (or mass) function.
+   *
+   * @param x The value.
+   *
+   * @return the probability density (or mass).
+   */
+  function pdf(x:Value!) -> Real! {
+    return exp(logpdf(x));
+  }
+
+  /**
+   * Evaluate the cumulative distribution function at a value.
+   *
+   * @param x The value.
+   *
+   * @return the cumulative probability, if supported.
+   */
+  function cdf(x:Value!) -> Real!? {
+    return nil;
+  }
+
+  /**
+   * Evaluate the quantile function at a cumulative probability.
+   *
+   * @param P The cumulative probability.
+   *
+   * @return the quantile, if supported.
+   */
+  function quantile(P:Real!) -> Value!? {
+    return nil;
+  }
+  
+  /**
+   * Finite lower bound of the support of this node, if any.
+   */
+  function lower() -> Value!? {
+    return nil;
+  }
+  
+  /**
+   * Finite upper bound of the support of this node, if any.
+   */
+  function upper() -> Value!? {
+    return nil;
+  }
+
+  override function constant() {
+    if this.hasSide() {
+      this.getSide().constant();
+      this.setSide(nil);
+    }
+  }
+
+  final override function prune() -> Delay {
+    if this.hasNext() {
+      let x <- Expression<Value>?(this.getNext().prune());
+      assert x?;
+      return handle_prune(this, x!);
+    } else {
+      return this;
+    }
+  }
+
+  final override function isDistribution() -> Boolean {
+    return true;
+  }
+
+  final override function isSubordinate() -> Boolean {
+    return subordinate;
+  }
+
+  final override function setSubordinate() {
+    subordinate <- true;
+  }
+}

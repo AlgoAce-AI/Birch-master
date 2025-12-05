@@ -1,0 +1,45 @@
+/**
+ * Bayesian linear regression model with conjugate normal-inverse-gamma
+ * prior.
+ */
+class LinearRegressionModel < Model {
+  /**
+   * Explanatory variables.
+   */
+  X:Real[_,_];
+
+  /**
+   * Regression coefficients.
+   */
+  β:Random<Real[_]>;
+
+  /**
+   * Observation variance.
+   */
+  σ2:Random<Real>;
+
+  /**
+   * Observations.
+   */
+  y:Random<Real[_]>;
+
+  override function simulate() {
+    let N <- rows(X);
+    let P <- columns(X);
+    if N > 0 && P > 0 {
+      σ2 ~ InverseGamma(3.0, 0.4);
+      β ~ MultivariateGaussian(vector(0.0, P), identity(P)*σ2);
+      y ~ MultivariateGaussian(X*β, identity(N)*σ2);
+    }
+  }
+
+  override function read(buffer:Buffer) {
+    X <-? buffer.get<Real[_,_]>("X");
+    y <-? buffer.get<Real[_]>("y");
+  }
+
+  override function write(buffer:Buffer) {
+    buffer.set("β", β);
+    buffer.set("σ2", σ2);
+  }
+}

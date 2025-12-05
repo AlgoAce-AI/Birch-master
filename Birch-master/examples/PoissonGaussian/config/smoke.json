@@ -1,0 +1,10 @@
+{
+  "model": {
+    "class": "PoissonGaussianModel"
+  },
+  "filter": {
+    "nsteps": 10,
+    "nparticles": 64
+  },
+  "input": "input/poisson_gaussian.json"
+}

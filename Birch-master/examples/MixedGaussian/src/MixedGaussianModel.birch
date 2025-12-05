@@ -1,0 +1,99 @@
+/**
+ * Linear-nonlinear state-space model.
+ */
+class MixedGaussianModel < Model {
+  /**
+   * Nonlinear hidden states.
+   */
+  x_n:Tape<Random<Real>>;
+
+  /**
+   * Linear hidden states.
+   */
+  x_l:Tape<Random<Real[_]>>;
+
+  /**
+   * Nonlinear observations.
+   */
+  y_n:Tape<Random<Real>>;
+
+  /**
+   * Linear observations.
+   */
+  y_l:Tape<Random<Real>>;
+
+  /**
+   * Linear-linear state transition matrix.
+   */
+  A:Real[_,_];
+
+  /**
+   * Nonlinear-linear state transition matrix.
+   */
+  b:Real[_];
+
+  /**
+   * Linear observation matrix.
+   */
+  c:Real[_];
+
+  /**
+   * Linear state noise covariance.
+   */
+  Σ_x_l:Real[_,_];
+
+  /**
+   * Nonlinear state noise covariance.
+   */
+  σ2_x_n:Real;
+
+  /**
+   * Linear observation noise covariance.
+   */
+  σ2_y_l:Real;
+
+  /**
+   * Nonlinear observation noise covariance.
+   */
+  σ2_y_n:Real;
+
+  override function simulate(t:Integer) {
+    /* hidden state */
+    if t == 1 {
+      x_n[t] ~ Gaussian(0.0, 1.0);
+      x_l[t] ~ MultivariateGaussian(vector(0.0, 3), identity(3));
+    } else {
+      x_n[t] ~ Gaussian(atan(x_n[t - 1]) + dot(b, x_l[t - 1]), σ2_x_n);
+      x_l[t] ~ MultivariateGaussian(A*x_l[t - 1], Σ_x_l);
+    }
+
+    /* observation */
+    y_n[t] ~ Gaussian(0.1*copysign(pow(x_n[t], 2.0), x_n[t]), σ2_y_n);
+    y_l[t] ~ Gaussian(dot(c, x_l[t]), σ2_y_l);
+  }
+
+  override function read(buffer:Buffer) {
+    A <-? buffer.get<Real[_,_]>("A");
+    b <-? buffer.get<Real[_]>("b");
+    c <-? buffer.get<Real[_]>("c");
+    Σ_x_l <-? buffer.get<Real[_,_]>("Σ_x_l");
+    σ2_x_n <-? buffer.get<Real>("σ2_x_n");
+    σ2_y_l <-? buffer.get<Real>("σ2_y_l");
+    σ2_y_n <-? buffer.get<Real>("σ2_y_n");
+  }
+
+  override function read(t:Integer, buffer:Buffer) {
+    y_l[t] <-? buffer.get<Real>("y_l");
+    y_n[t] <-? buffer.get<Real>("y_n");
+  }
+
+  override function write(buffer:Buffer) {
+    buffer.set("x_l", x_l);
+    buffer.set("x_n", x_n);
+  }
+
+  override function write(t:Integer, buffer:Buffer) {
+    buffer.set("x_l", x_l[t]);
+    buffer.set("x_n", x_n[t]);
+  }
+}

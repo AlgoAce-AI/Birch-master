@@ -1,0 +1,15 @@
+coverage:
+  precision: 2
+  round: nearest
+  range: "60...90"
+  notify:
+    threshold: 0.1%
+status:
+  project:
+    default:
+      target: auto
+      threshold: 3%
+      if_not_found: success
+      if_ci_failed: error
+      informational: true
+      only_pulls: false

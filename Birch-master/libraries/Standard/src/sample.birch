@@ -1,0 +1,285 @@
+/**
+ * Sample a model.
+ *
+ *     birch sample [options...]
+ *
+ * - `--config`: Name of the configuration file, if any.
+ *
+ * - `--seed`: Random number seed. If used, overrides `seed` in the config
+ *   file, which in turns overrides random entropy.
+ *
+ * - `--model`: Name of the model class. If used, overrides `model.class` in
+ *   the config file.
+ *
+ * - `--sampler`: Name of the sampler class. If used, overrides
+ *   `sampler.class` in the config file, which in turn overrides the default
+ *   of [ParticleSampler](../ParticleSampler).
+ *
+ * - `--filter`: Name of the filter class. If used, overrides
+ *   `filter.class` in the config file, which in turn overrides the default
+ *   of [ParticleFilter](../ParticleFilter).
+ *
+ * - `--kernel`: Name of the kernel class. If used, overrides
+ *   `kernel.class` in the config file, which in turn overrides the default
+ *   of [LangevinKernel](../LangevinKernel).
+ *
+ * - `--nsamples`: Number of samples to draw. If used, this overrides
+ *   `nsamples` in the config file, which in turn overrides `sampler.nsamples`
+ *   (deprecated) in the config file, which in turn overrides the default of
+ *   1.
+ *
+ * - `--nsteps`: Number of steps to take. If used, this overrides `nsteps` in
+ *   the config file, which in turn overrides `filter.nsteps` (deprecated) in
+ *   the config file, which in turn overrides the number of steps derived from
+ *   the input file, which in turn overrides the default of 0.
+ *
+ * - `--input`: Name of the input file, if any. If used, overrides `input` in
+ *   the config file.
+ *
+ * - `--output`: Name of the output file, if any. If used, overrides `output`
+ *   in the config file.
+ *
+ * - `--quiet true`: Don't display a progress bar.
+ */
+program sample(
+    config:String?,
+    seed:Integer?,
+    model:String?,
+    sampler:String?,
+    filter:String?,
+    kernel:String?,
+    nsamples:Integer?,
+    nsteps:Integer?,
+    input:String?,
+    output:String?,
+    quiet:Boolean <- false) {
+  /* config */
+  configBuffer:Buffer;
+  if config? {
+    configBuffer <- slurp(config!);
+  }
+
+  /* random number generator */
+  if !seed? {
+    seed <-? configBuffer.get<Integer>("seed");
+  }
+  if seed? {
+    global.seed(seed!);
+  } else {
+    global.seed();
+  }
+
+  /* model */
+  modelBuffer:Buffer;
+  modelBuffer <-? configBuffer.get("model");
+  if model? {
+    modelBuffer.set("class", model!);
+  }
+  let theModel <- make<Model>(modelBuffer);
+  if !theModel? {
+    error("could not create model; the model class should be given as " +
+        "model.class in the config file, or `--model` on the command " +
+        "line, and should derive from Model.");
+  }
+
+  /* sampler */
+  samplerBuffer:Buffer;
+  samplerBuffer <-? configBuffer.get("sampler");
+  if sampler? {
+    samplerBuffer.set("class", sampler!);
+  } else if !samplerBuffer.get("class")? {
+    samplerBuffer.set("class", "ParticleSampler");
+  }
+  let theSampler <- make<ParticleSampler>(samplerBuffer);
+  if !theSampler? {
+    error("could not create sampler; the sampler class should be given as " +
+        "sampler.class in the config file, or --sampler on the command " +
+        "line, and should derive from ParticleSampler.");
+  }
+
+  /* filter */
+  filterBuffer:Buffer;
+  filterBuffer <-? configBuffer.get("filter");
+  if filter? {
+    filterBuffer.set("class", filter!);
+  } else if !filterBuffer.get("class")? {
+    filterBuffer.set("class", "ParticleFilter");
+  }
+  let theFilter <- make<ParticleFilter>(filterBuffer);
+  if !theFilter? {
+    error("could not create filter; the filter class should be given as " +
+        "filter.class in the config file, or --filter on the command " +
+        "line, and should derive from ParticleFilter.");
+  }
+
+  /* kernel */
+  kernelBuffer:Buffer;
+  kernelBuffer <-? configBuffer.get("kernel");
+  if kernel? {
+    kernelBuffer.set("class", kernel!);
+  }
+  let theKernel <- make<Kernel>(kernelBuffer);
+
+  /* number of samples */
+  if !nsamples? {
+    nsamples <-? configBuffer.get<Integer>("nsamples");
+    if !nsamples? {
+      nsamples <-? samplerBuffer.get<Integer>("nsamples");
+      if nsamples? {
+        //warn("sampler.nsamples in the config file is deprecated, replace " +
+        //    "with nsamples in the config file, or --nsamples on the " +
+        //    "command line.");
+      } else {
+        nsamples <- 1;
+      }
+    }
+  }
+
+  /* number of steps */
+  if !nsteps? {
+    nsteps <-? configBuffer.get<Integer>("nsteps");
+    if !nsteps? {
+      nsteps <-? filterBuffer.get<Integer>("nsteps");
+      if nsteps? {
+        //warn("filter.nsteps in the config file is deprecated, replace " +
+        //    "with nsteps in the config file, or --nsteps on the " +
+        //    "command line.");
+      }
+    }
+  }
+
+  /* input */
+  let inputPath <- configBuffer.get<String>("input");
+  inputPath <-? input;
+  inputBuffer:Buffer;
+  inputBuffer.setEmptyArray();
+  if inputPath? && inputPath! != "" {
+    let inputReader <- make_reader(inputPath!);
+    if !nsteps? {
+      inputBuffer <- inputReader.slurp();
+      nsteps <- inputBuffer.size() - 1;
+    } else {
+      let t <- 0;
+      while t <= nsteps! && inputReader.hasNext() {
+        inputBuffer.push(inputReader.next());
+        t <- t + 1;
+      }
+    }
+    inputReader.close();
+  }
+  if !nsteps? {
+    nsteps <- 0;
+  }
+
+  /* output */
+  let outputPath <- configBuffer.get<String>("output");
+  outputPath <-? output;
+  outputWriter:Writer?;
+  if outputPath? && outputPath! != "" {
+    outputWriter <- make_writer(outputPath!);
+  }
+
+  /* progress bar */
+  bar:ProgressBar;
+  if !quiet {
+    bar.update(0.0);
+  }
+
+  /* sample */
+  buffer:Buffer;
+  for n in 1..nsamples! {
+    /* start */
+    let inputIter <- inputBuffer.walk();
+    if inputIter.hasNext() {
+      buffer <- inputIter.next();
+    } else {
+      buffer <- make_buffer();
+    }
+    theSampler!.sample(theFilter!, theModel!, buffer);
+
+    /* preserve diagnostics */
+    outputBuffer:Buffer;
+    if outputWriter? {
+      outputBuffer.set("ess", theFilter!.ess);
+      outputBuffer.set("lnormalize", theFilter!.lnormalize);
+      outputBuffer.set("npropagations", theFilter!.npropagations);
+      if theFilter!.raccepts? {
+        outputBuffer.set("raccepts", theFilter!.raccepts!);
+      } else {
+        outputBuffer.setNil("raccepts");
+      }
+    }
+
+    /* progress bar */
+    if !quiet {
+      bar.update((n - 1.0)/nsamples! + 1.0/(nsamples!*(nsteps! + 1.0)));
+    }
+
+    /* step */
+    for t in 1..nsteps! {
+      if inputIter.hasNext() {
+        buffer <- inputIter.next();
+      } else {
+        buffer <- make_buffer();
+      }
+      if theKernel? {
+        theSampler!.sample(theFilter!, t, buffer, theKernel!);
+      } else {
+        theSampler!.sample(theFilter!, t, buffer);
+      }
+
+      /* preserve diagnostics */
+      if outputWriter? {
+        outputBuffer.push("ess", theFilter!.ess);
+        outputBuffer.push("lnormalize", theFilter!.lnormalize);
+        outputBuffer.push("npropagations", theFilter!.npropagations);
+        if theFilter!.raccepts? {
+          outputBuffer.push("raccepts", theFilter!.raccepts!);
+        } else {
+          outputBuffer.pushNil("raccepts");
+        }
+      }
+
+      /* progress bar */
+      if !quiet {
+        bar.update((n - 1.0)/nsamples! + (t + 1.0)/(nsamples!*(nsteps! + 1.0)));
+      }
+    }
+
+    /* output */
+    if outputWriter? {
+      let (x, w) <- theSampler!.draw(theFilter!);
+      outputBuffer.set("lweight", w);
+      outputBuffer.set("sample", x);
+
+      /* push additional elements to the "sample" key for each step, but only
+       * if the model actually writes something for at least one write(t),
+       * otherwise assume that it does all its output in write() alone */
+      let steps <- make_buffer();
+      let atLeastOne <- false;
+      for t in 1..nsteps! {
+        let step <- make_buffer(t, x);
+        atLeastOne <- atLeastOne || !step.isEmpty();
+        steps.push("sample", step);
+      }
+      if atLeastOne {
+        let iter <- steps.walk();
+        while iter.hasNext() {
+          outputBuffer.push("sample", iter.next());
+        }
+      }
+      outputWriter!.push(outputBuffer);
+      outputWriter!.flush();
+    }
+
+    /* progress bar */
+    if !quiet {
+      bar.update(cast<Real>(n)/nsamples!);
+    }
+  }
+
+  /* finalize */
+  if outputWriter? {
+    outputWriter!.close();
+  }
+}

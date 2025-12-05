@@ -1,0 +1,22 @@
+name: Birch.Standard
+version: 0.0.0
+manifest:
+  source:
+    - src/*.birch
+    - src/*/*.birch
+    - src/*/*/*.birch
+    - src/*/*/*/*.birch
+    - src/*/*/*/*/*.birch
+  other:
+    - birch.yml
+    - mkdocs.yml
+    - LICENSE
+    - README.md
+require:
+  header:
+    - boost/math/distributions.hpp
+    - yaml.h
+    - dlfcn.h
+    - getopt.h
+  library:
+    - yaml

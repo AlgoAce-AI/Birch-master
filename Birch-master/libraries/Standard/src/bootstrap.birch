@@ -1,0 +1,10 @@
+/**
+ * Bootstrap the package.
+ *
+ *     birch bootstrap
+ *
+ * @note
+ *     Usually one just calls [build](../build), which calls `bootstrap`
+ *     implicitly.
+ */
+program bootstrap();

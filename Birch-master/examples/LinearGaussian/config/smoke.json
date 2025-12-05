@@ -1,0 +1,12 @@
+{
+  "model": {
+    "class": "LinearGaussianModel"
+  },
+  "filter": {
+    "nsteps": 10
+  },
+  "sampler": {
+    "nsamples": 3
+  },
+  "input": "input/linear_gaussian.json"
+}

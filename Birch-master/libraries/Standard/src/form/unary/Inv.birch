@@ -1,0 +1,31 @@
+struct Inv<Middle>(m:Middle) < Unary<Middle>(m) {
+  /**
+   * Memoized result.
+   */
+  phantom x;
+
+  hpp{{
+  BIRCH_UNARY_FUNCTION_FORM(inv, inv_grad)
+  }}
+}
+
+hpp{{
+namespace birch {
+using numbirch::inv;
+using numbirch::inv_grad;
+
+template<class Middle, std::enable_if_t<is_delay_v<Middle>,int> = 0>
+Inv<Middle> inv(const Middle& m) {
+  return construct<Inv<Middle>>(m);
+}
+}
+}}
+
+/**
+ * Inverse of a square matrix.
+ * 
+ * @param A Square matrix $A$.
+ * 
+ * @return Result $B = A^{-1}$.
+ */
+function inv(A:RealMatrixLike) -> RealMatrixLike;

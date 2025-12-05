@@ -1,0 +1,19 @@
+/**
+ * Seed the pseudorandom number generator.
+ *
+ * @param seed Seed value.
+ */
+function seed(s:Integer) {
+  cpp{{
+  numbirch::seed(s);
+  }}
+}
+
+/**
+ * Seed the pseudorandom number generator with entropy.
+ */
+function seed() {
+  cpp{{
+  numbirch::seed();
+  }}
+}

@@ -1,0 +1,21 @@
+name: VectorBorneDisease
+manifest: 
+  source: 
+    - src/*.birch
+    - src/*/*.birch
+    - src/*/*/*.birch
+  data:
+    - config/yap_dengue.json
+    - input/fais_dengue.json
+    - input/yap_dengue.json
+    - input/yap_zika.json
+  other: 
+    - birch.yml
+    - LICENSE
+    - README.md
+    - run.sh
+    - smoke.sh
+    - test.sh
+require: 
+  package: 
+    - Birch.Standard

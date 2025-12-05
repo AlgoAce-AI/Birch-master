@@ -1,0 +1,13 @@
+{
+  "model": {
+    "class": "MixedGaussianModel"
+  },
+  "filter": {
+    "nsteps": 10,
+    "nparticles": 64
+  },
+  "sampler": {
+    "nsamples": 3
+  },
+  "input": "input/mixed_gaussian.json"
+}
